@@ -1,0 +1,797 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Библиотека — онлайн-читальня</title>
+<meta name="description" content="Онлайн-библиотека с каталогом книг, поиском в реальном времени и озвучкой текста.">
+
+<!-- Шрифты: Fraunces — для заголовков и обложек, Inter — для интерфейса, Lora — для чтения -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;0,9..144,700;1,9..144,500&family=Inter:wght@400;500;600;700&family=Lora:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+
+<style>
+  /* ============ ДИЗАЙН-ТОКЕНЫ ============ */
+  :root{
+    --bg:#0a0e13;
+    --bg-elevated:#121821;
+    --bg-card:#141b24;
+    --border:rgba(255,255,255,.07);
+    --border-strong:rgba(255,255,255,.16);
+    --text:#eef3f1;
+    --text-dim:#8fa0ab;
+    --text-faint:#5d6b76;
+    --accent:#36d399;        /* акцентный изумрудный */
+    --accent-ink:#06140d;    /* текст поверх акцента */
+    --lamp:#e8b86d;          /* тёплый свет лампы — для читалки */
+    --danger:#e36464;
+    --radius-lg:22px;
+    --radius-md:14px;
+    --radius-sm:9px;
+    --shadow:0 24px 70px -24px rgba(0,0,0,.65);
+    --font-display:'Fraunces', Georgia, serif;
+    --font-ui:'Inter', system-ui, sans-serif;
+    --font-read:'Lora', Georgia, serif;
+  }
+
+  *{box-sizing:border-box; margin:0; padding:0;}
+  html{scroll-behavior:smooth;}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:var(--font-ui);
+    min-height:100vh;
+    overflow-x:hidden;
+    -webkit-font-smoothing:antialiased;
+  }
+  img{max-width:100%; display:block;}
+  button{font:inherit; cursor:pointer;}
+  button:focus-visible, input:focus-visible, [tabindex]:focus-visible{
+    outline:2px solid var(--accent); outline-offset:2px;
+  }
+
+  ::-webkit-scrollbar{width:10px; height:10px;}
+  ::-webkit-scrollbar-track{background:transparent;}
+  ::-webkit-scrollbar-thumb{background:rgba(255,255,255,.13); border-radius:999px;}
+  ::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.22);}
+
+  /* Декоративное фоновое свечение */
+  .bg-glow{
+    position:fixed; inset:0; z-index:-1; pointer-events:none;
+    background:
+      radial-gradient(620px circle at 12% 8%, rgba(54,211,153,.10), transparent 60%),
+      radial-gradient(560px circle at 92% 18%, rgba(232,184,109,.07), transparent 60%),
+      var(--bg);
+  }
+
+  /* ============ ШАПКА ============ */
+  .topbar{
+    position:sticky; top:0; z-index:50;
+    background:rgba(9,12,16,.74);
+    backdrop-filter:blur(18px);
+    -webkit-backdrop-filter:blur(18px);
+    border-bottom:1px solid var(--border);
+  }
+  .topbar__inner{
+    max-width:1280px; margin:0 auto; padding:14px 28px;
+    display:flex; align-items:center; justify-content:space-between; gap:24px;
+  }
+  .logo{font-family:var(--font-display); font-size:21px; font-weight:600; letter-spacing:.2px; white-space:nowrap;}
+  .logo span{color:var(--accent); font-style:italic; font-weight:500;}
+
+  .searchbox{position:relative; flex:1; max-width:420px; display:flex; align-items:center;}
+  .searchbox svg{position:absolute; left:14px; width:16px; height:16px; color:var(--text-faint); pointer-events:none;}
+  .searchbox input{
+    width:100%; padding:11px 38px 11px 38px; border-radius:999px;
+    border:1px solid var(--border); background:var(--bg-card); color:var(--text);
+    font-family:var(--font-ui); font-size:14px; outline:none;
+    transition:border-color .2s, box-shadow .2s;
+  }
+  .searchbox input:focus{border-color:var(--accent); box-shadow:0 0 0 3px rgba(54,211,153,.15);}
+  .searchbox input::placeholder{color:var(--text-faint);}
+  .clear-btn{
+    position:absolute; right:6px; background:none; border:none; color:var(--text-faint);
+    width:26px; height:26px; border-radius:50%; font-size:13px;
+    display:flex; align-items:center; justify-content:center; transition:all .2s;
+  }
+  .clear-btn:hover{color:var(--text); background:rgba(255,255,255,.07);}
+
+  /* ============ HERO ============ */
+  .hero{max-width:1280px; margin:0 auto; padding:48px 28px 18px;}
+  .hero__eyebrow{
+    font-size:12.5px; letter-spacing:.14em; text-transform:uppercase;
+    color:var(--accent); font-weight:600; margin-bottom:12px;
+  }
+  .hero__title{
+    font-family:var(--font-display); font-size:clamp(30px,4.6vw,50px);
+    font-weight:600; line-height:1.06; margin-bottom:14px; max-width:18ch;
+  }
+  .hero__sub{color:var(--text-dim); font-size:14.5px; margin-bottom:26px; min-height:18px;}
+
+  .chips{display:flex; gap:8px; overflow-x:auto; padding-bottom:6px; scrollbar-width:none;}
+  .chips::-webkit-scrollbar{display:none;}
+  .chip{
+    --chip-color:var(--accent);
+    flex:0 0 auto; padding:8px 16px; border-radius:999px;
+    border:1px solid var(--border); background:var(--bg-card); color:var(--text-dim);
+    font-size:13px; font-weight:500; white-space:nowrap; transition:all .2s;
+  }
+  .chip:hover{border-color:var(--chip-color); color:var(--text);}
+  .chip.active{background:var(--chip-color); border-color:var(--chip-color); color:var(--accent-ink); font-weight:600;}
+
+  /* ============ СЕТКА КНИГ ============ */
+  .grid-wrap{max-width:1280px; margin:0 auto; padding:8px 28px 90px; min-height:240px;}
+  .grid{
+    display:grid; grid-template-columns:repeat(auto-fill, minmax(150px,1fr)); gap:18px;
+  }
+  @media(min-width:640px){
+    .grid{grid-template-columns:repeat(auto-fill, minmax(190px,1fr)); gap:24px;}
+  }
+
+  .card{
+    display:flex; flex-direction:column; gap:10px; outline:none;
+    animation:cardIn .45s ease backwards;
+  }
+  @keyframes cardIn{from{opacity:0; transform:translateY(16px);} to{opacity:1; transform:translateY(0);}}
+
+  .card__cover{
+    position:relative; aspect-ratio:2/3; border-radius:var(--radius-md); overflow:hidden;
+    background:var(--bg-card); border:1px solid var(--border);
+    transition:transform .3s ease, box-shadow .3s ease, border-color .3s ease;
+  }
+  .card:hover .card__cover, .card:focus-visible .card__cover{
+    transform:translateY(-6px);
+    box-shadow:0 18px 42px -16px rgba(54,211,153,.4);
+    border-color:var(--border-strong);
+  }
+  .card__cover img{width:100%; height:100%; object-fit:cover; transition:transform .45s ease; display:block;}
+  .card:hover .card__cover img{transform:scale(1.06);}
+  .card__placeholder{
+    width:100%; height:100%; display:flex; align-items:center; justify-content:center;
+    font-family:var(--font-display); font-size:46px; font-weight:600; color:rgba(255,255,255,.55);
+  }
+  .card__spine{position:absolute; left:0; top:0; bottom:0; width:5px; z-index:2;}
+
+  /* Затемнение снизу обложки, чтобы название было читаемым поверх фото */
+  .card__scrim{
+    position:absolute; left:0; right:0; bottom:0; height:62%; z-index:3; pointer-events:none;
+    background:linear-gradient(to top, rgba(4,6,9,.92) 0%, rgba(4,6,9,.55) 45%, rgba(4,6,9,0) 100%);
+  }
+
+  /* Название книги — лежит прямо на обложке, как у настоящих книг */
+  .card__cover-title{
+    position:absolute; left:0; right:0; bottom:0; z-index:4; padding:16px 13px 12px;
+    font-family:var(--font-display); font-size:14.5px; font-weight:600; line-height:1.32; color:#fdfdfb;
+    display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden;
+    text-shadow:0 2px 10px rgba(0,0,0,.5);
+  }
+
+  .card__meta{display:flex; align-items:center; gap:6px; font-size:12px; color:var(--text-faint);}
+  .card__meta .dot{width:7px; height:7px; border-radius:50%; flex-shrink:0;}
+
+  /* Скелетоны загрузки */
+  .skeleton-card{
+    aspect-ratio:2/3; border-radius:var(--radius-md);
+    background:linear-gradient(110deg, var(--bg-card) 8%, rgba(255,255,255,.06) 18%, var(--bg-card) 33%);
+    background-size:200% 100%; animation:shimmer 1.5s linear infinite;
+  }
+  @keyframes shimmer{to{background-position:-200% 0;}}
+
+  .sentinel{height:1px;}
+
+  /* Пустые состояния / ошибки */
+  .state-block{text-align:center; padding:70px 20px; color:var(--text-dim);}
+  .state-block__icon{font-size:38px; margin-bottom:14px;}
+  .state-block h3{font-family:var(--font-display); font-size:21px; color:var(--text); margin-bottom:8px; font-weight:600;}
+  .state-block p{font-size:14px; max-width:420px; margin:0 auto; line-height:1.6;}
+  .state-block pre{
+    background:var(--bg-card); border:1px solid var(--border); border-radius:var(--radius-sm);
+    padding:16px; text-align:left; max-width:460px; margin:18px auto 0;
+    font-size:12.5px; line-height:1.6; color:var(--accent); overflow-x:auto;
+    font-family:'SFMono-Regular', Consolas, monospace;
+  }
+  .text-btn{
+    margin-top:16px; background:var(--bg-card); border:1px solid var(--border-strong);
+    color:var(--text); padding:9px 20px; border-radius:999px; font-size:13px; font-weight:600;
+    transition:all .2s;
+  }
+  .text-btn:hover{border-color:var(--accent); color:var(--accent);}
+
+  /* ============ ЧИТАЛКА (МОДАЛЬНОЕ ОКНО) ============ */
+  .reader-overlay{
+    position:fixed; inset:0; background:rgba(4,6,9,.76);
+    backdrop-filter:blur(7px); -webkit-backdrop-filter:blur(7px);
+    display:flex; align-items:center; justify-content:center; padding:24px;
+    opacity:0; visibility:hidden; transition:opacity .25s ease, visibility .25s;
+    z-index:200;
+  }
+  .reader-overlay.open{opacity:1; visibility:visible;}
+
+  .reader{
+    position:relative; width:100%; max-width:760px; max-height:88vh;
+    background:var(--bg-elevated); border:1px solid var(--border-strong);
+    border-radius:var(--radius-lg); box-shadow:var(--shadow);
+    display:flex; flex-direction:column; overflow:hidden;
+    transform:translateY(20px) scale(.97);
+    transition:transform .35s cubic-bezier(.2,.8,.2,1);
+  }
+  .reader-overlay.open .reader{transform:translateY(0) scale(1);}
+
+  /* Сигнатурный элемент: тёплое свечение «лампы для чтения» */
+  .reader__lamp{
+    position:absolute; top:-70px; left:50%; transform:translateX(-50%);
+    width:520px; height:220px; pointer-events:none; filter:blur(14px);
+    background:radial-gradient(ellipse at center, var(--lamp) 0%, transparent 70%);
+    opacity:.2;
+  }
+
+  .reader__header{
+    position:relative; z-index:1; display:flex; justify-content:space-between; align-items:flex-start;
+    padding:26px 26px 14px; gap:16px;
+  }
+  .reader__category{font-size:12px; text-transform:uppercase; letter-spacing:.08em; color:var(--accent); font-weight:600; margin-bottom:6px;}
+  .reader__title{font-family:var(--font-display); font-size:25px; font-weight:600; line-height:1.22;}
+
+  .icon-btn{
+    background:var(--bg-card); border:1px solid var(--border); color:var(--text-dim);
+    width:36px; height:36px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+    font-size:15px; transition:all .2s; flex-shrink:0;
+  }
+  .icon-btn:hover{color:var(--text); border-color:var(--border-strong);}
+  .icon-btn.small{width:32px; height:32px; border-radius:9px; font-family:var(--font-ui); font-size:12.5px; font-weight:700;}
+
+  .reader__controls{
+    position:relative; z-index:1; display:flex; justify-content:space-between; align-items:center;
+    padding:0 26px 16px; gap:12px; flex-wrap:wrap;
+  }
+  .font-controls{display:flex; gap:6px;}
+  .speak-btn{
+    display:flex; align-items:center; gap:8px; background:var(--bg-card); border:1px solid var(--border);
+    color:var(--text); padding:9px 18px; border-radius:999px; font-size:13px; font-weight:600;
+    transition:all .2s;
+  }
+  .speak-btn:hover{border-color:var(--accent);}
+  .speak-btn.active{background:var(--accent); border-color:var(--accent); color:var(--accent-ink); animation:pulseGlow 2s ease-in-out infinite;}
+  .speak-btn:disabled{opacity:.4; cursor:not-allowed; animation:none;}
+  @keyframes pulseGlow{
+    0%,100%{box-shadow:0 0 0 0 rgba(54,211,153,.4);}
+    50%{box-shadow:0 0 0 9px rgba(54,211,153,0);}
+  }
+
+  .reader__body{
+    flex:1; overflow-y:auto; padding:10px 26px 40px;
+    font-family:var(--font-read); font-size:19px; line-height:1.78; color:#dce6e1;
+    border-top:1px solid var(--border); scroll-behavior:smooth;
+  }
+  .reader__body p{margin-bottom:1.15em; text-indent:1.4em;}
+  .reader__body p:first-of-type{margin-top:18px;}
+  .sentence{transition:background .25s ease, box-shadow .25s ease; border-radius:4px;}
+  .sentence.active{background:rgba(232,184,109,.2); box-shadow:0 0 0 4px rgba(232,184,109,.2); color:#fff;}
+
+  @media(max-width:640px){
+    .reader-overlay{padding:0;}
+    .reader{max-width:100%; max-height:100%; height:100%; border-radius:0;}
+    .reader__title{font-size:21px;}
+    .reader__body{font-size:17px;}
+  }
+
+  /* ============ ПОДВАЛ ============ */
+  .footer{
+    text-align:center; padding:36px 20px; color:var(--text-faint); font-size:12.5px;
+    border-top:1px solid var(--border);
+  }
+  .footer b{color:var(--text-dim);}
+
+  [hidden]{display:none !important;}
+
+  @media (prefers-reduced-motion: reduce){
+    *{animation:none !important; transition:none !important;}
+  }
+</style>
+</head>
+<body>
+
+<div class="bg-glow"></div>
+
+<!-- ===== Шапка с поиском ===== -->
+<header class="topbar">
+  <div class="topbar__inner">
+    <div class="logo">Библио<span>тека</span></div>
+    <div class="searchbox">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+      <input type="text" id="searchInput" placeholder="Найти книгу по названию..." autocomplete="off">
+      <button class="clear-btn" id="clearSearch" hidden aria-label="Очистить поиск">✕</button>
+    </div>
+  </div>
+</header>
+
+<!-- ===== Hero и фильтры по категориям ===== -->
+<section class="hero">
+  <p class="hero__eyebrow">Личная коллекция</p>
+  <h1 class="hero__title">Читайте без границ</h1>
+  <p class="hero__sub" id="bookCount">Загружаем каталог…</p>
+  <nav class="chips" id="categoryChips" aria-label="Категории"></nav>
+</section>
+
+<!-- ===== Сетка книг ===== -->
+<main class="grid-wrap">
+  <div class="grid" id="booksGrid"></div>
+  <div class="sentinel" id="sentinel"></div>
+
+  <div class="state-block" id="emptyState" hidden>
+    <div class="state-block__icon">🔍</div>
+    <h3>Ничего не найдено</h3>
+    <p>Попробуйте изменить запрос или выбрать другую категорию.</p>
+    <button class="text-btn" id="resetFiltersBtn">Сбросить фильтры</button>
+  </div>
+
+  <div class="state-block" id="emptyDbState" hidden>
+    <div class="state-block__icon">📚</div>
+    <h3>В библиотеке пока нет книг</h3>
+    <p>Добавьте записи в Firebase по пути <b style="color:var(--text)">/books</b> — они появятся здесь автоматически, без перезагрузки страницы. Формат записи:</p>
+    <pre>{
+  "books": {
+    "id1": {
+      "title": "Война и мир",
+      "image": "https://...jpg",
+      "text": "Текст книги...",
+      "category": "Классика"
+    }
+  }
+}</pre>
+  </div>
+
+  <div class="state-block" id="errorState" hidden>
+    <div class="state-block__icon">⚠️</div>
+    <h3>Не удалось подключиться к базе данных</h3>
+    <p id="errorMessage">Проверьте подключение к интернету и правила доступа Firebase.</p>
+  </div>
+</main>
+
+<!-- ===== Модальная читалка ===== -->
+<div class="reader-overlay" id="readerOverlay">
+  <div class="reader" role="dialog" aria-modal="true" aria-labelledby="readerTitle">
+    <div class="reader__lamp"></div>
+    <div class="reader__header">
+      <div>
+        <p class="reader__category" id="readerCategory"></p>
+        <h2 class="reader__title" id="readerTitle"></h2>
+      </div>
+      <button class="icon-btn" id="closeReader" aria-label="Закрыть книгу">✕</button>
+    </div>
+    <div class="reader__controls">
+      <div class="font-controls">
+        <button class="icon-btn small" id="fontDec" aria-label="Уменьшить шрифт">A−</button>
+        <button class="icon-btn small" id="fontInc" aria-label="Увеличить шрифт">A+</button>
+      </div>
+      <button class="speak-btn" id="speakBtn">
+        <span id="speakIcon">🔊</span><span id="speakLabel">Слушать</span>
+      </button>
+    </div>
+    <div class="reader__body" id="readerBody"></div>
+  </div>
+</div>
+
+<footer class="footer">
+  Сделано с <b>HTML · CSS · JavaScript · Firebase Realtime Database</b>
+</footer>
+
+<!-- ===== Firebase (через CDN, compat-сборка) ===== -->
+<script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-database-compat.js"></script>
+
+<script>
+(function(){
+  "use strict";
+
+  /* ============ ИНИЦИАЛИЗАЦИЯ FIREBASE ============ */
+  const firebaseConfig = {
+    databaseURL: "https://book-79639-default-rtdb.asia-southeast1.firebasedatabase.app/"
+  };
+  firebase.initializeApp(firebaseConfig);
+  const db = firebase.database();
+  const booksRef = db.ref("books");
+
+  /* ============ DOM-ССЫЛКИ ============ */
+  const grid           = document.getElementById("booksGrid");
+  const sentinel        = document.getElementById("sentinel");
+  const searchInput     = document.getElementById("searchInput");
+  const clearBtn        = document.getElementById("clearSearch");
+  const chipsContainer  = document.getElementById("categoryChips");
+  const countEl         = document.getElementById("bookCount");
+  const emptyState       = document.getElementById("emptyState");
+  const emptyDbState     = document.getElementById("emptyDbState");
+  const errorState       = document.getElementById("errorState");
+  const errorMessage     = document.getElementById("errorMessage");
+  const resetFiltersBtn  = document.getElementById("resetFiltersBtn");
+
+  const readerOverlay  = document.getElementById("readerOverlay");
+  const readerCategory = document.getElementById("readerCategory");
+  const readerTitle    = document.getElementById("readerTitle");
+  const readerBody     = document.getElementById("readerBody");
+  const closeReaderBtn = document.getElementById("closeReader");
+  const fontDec        = document.getElementById("fontDec");
+  const fontInc        = document.getElementById("fontInc");
+  const speakBtn        = document.getElementById("speakBtn");
+  const speakIcon       = document.getElementById("speakIcon");
+  const speakLabel      = document.getElementById("speakLabel");
+
+  /* ============ СОСТОЯНИЕ ============ */
+  let allBooks = [];        // все книги из Firebase
+  let filteredBooks = [];   // книги после поиска/фильтра
+  let renderedCount = 0;    // сколько карточек уже отрисовано
+  const PAGE_SIZE = 60;     // карточек за один "кадр" (для плавности при 1000+ книг)
+  let activeCategory = "all";
+  let searchTerm = "";
+  let fontSize = 19;
+  let currentSentenceQueue = [];
+
+  const SPINE_COLORS = ["#36d399","#5b8def","#e8b86d","#e2678a","#9b7fe8","#4fc3c9"];
+
+  /* ============ ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ ============ */
+  function debounce(fn, wait){
+    let t;
+    return function(...args){
+      clearTimeout(t);
+      t = setTimeout(() => fn.apply(this, args), wait);
+    };
+  }
+
+  function spineColor(str){
+    let hash = 0;
+    str = str || "";
+    for(let i=0; i<str.length; i++){
+      hash = str.charCodeAt(i) + ((hash << 5) - hash);
+    }
+    return SPINE_COLORS[Math.abs(hash) % SPINE_COLORS.length];
+  }
+
+  /* ============ ЗАГРУЗКА КНИГ ИЗ FIREBASE (в реальном времени) ============ */
+  function renderSkeletons(){
+    grid.innerHTML = "";
+    for(let i=0; i<10; i++){
+      const sk = document.createElement("div");
+      sk.className = "skeleton-card";
+      grid.appendChild(sk);
+    }
+  }
+  renderSkeletons();
+
+  booksRef.on("value", snapshot => {
+    errorState.hidden = true;
+    const data = snapshot.val();
+
+    if (!data){
+      allBooks = [];
+      emptyDbState.hidden = false;
+      grid.innerHTML = "";
+      updateCategoryChips();
+      updateCount();
+      return;
+    }
+
+    emptyDbState.hidden = true;
+    allBooks = Object.keys(data).map(id => {
+      const b = data[id] || {};
+      return {
+        id: id,
+        title: b.title ? String(b.title) : "Без названия",
+        image: b.image ? String(b.image) : "",
+        text: b.text ? String(b.text) : "",
+        category: b.category ? String(b.category) : "Без категории"
+      };
+    });
+
+    updateCategoryChips();
+    applyFilters();
+  }, error => {
+    grid.innerHTML = "";
+    errorState.hidden = false;
+    errorMessage.textContent = "Код ошибки: " + (error && error.message ? error.message : "неизвестна");
+  });
+
+  /* ============ КАТЕГОРИИ / ФИЛЬТРЫ-ЧИПЫ ============ */
+  function updateCategoryChips(){
+    const categories = Array.from(new Set(allBooks.map(b => b.category))).sort((a,b) => a.localeCompare(b, "ru"));
+    chipsContainer.innerHTML = "";
+    chipsContainer.appendChild(createChip("Все", "all"));
+    categories.forEach(cat => chipsContainer.appendChild(createChip(cat, cat)));
+  }
+
+  function createChip(label, value){
+    const btn = document.createElement("button");
+    btn.className = "chip" + (activeCategory === value ? " active" : "");
+    btn.type = "button";
+    btn.textContent = label;
+    btn.style.setProperty("--chip-color", value === "all" ? "var(--accent)" : spineColor(value));
+    btn.addEventListener("click", () => {
+      activeCategory = value;
+      updateCategoryChips();
+      applyFilters();
+    });
+    return btn;
+  }
+
+  /* ============ ПОИСК (в реальном времени, с debounce) ============ */
+  const runSearch = debounce(value => {
+    searchTerm = value;
+    applyFilters();
+  }, 150);
+
+  searchInput.addEventListener("input", e => {
+    clearBtn.hidden = !e.target.value;
+    runSearch(e.target.value);
+  });
+
+  clearBtn.addEventListener("click", () => {
+    searchInput.value = "";
+    clearBtn.hidden = true;
+    searchTerm = "";
+    applyFilters();
+    searchInput.focus();
+  });
+
+  resetFiltersBtn.addEventListener("click", () => {
+    searchInput.value = "";
+    clearBtn.hidden = true;
+    searchTerm = "";
+    activeCategory = "all";
+    updateCategoryChips();
+    applyFilters();
+  });
+
+  /* ============ ПРИМЕНЕНИЕ ФИЛЬТРОВ И РЕНДЕР СЕТКИ ============ */
+  function applyFilters(){
+    const term = searchTerm.trim().toLowerCase();
+    filteredBooks = allBooks.filter(b => {
+      const matchesTerm = !term || b.title.toLowerCase().includes(term);
+      const matchesCat = activeCategory === "all" || b.category === activeCategory;
+      return matchesTerm && matchesCat;
+    });
+
+    renderedCount = 0;
+    grid.innerHTML = "";
+    updateCount();
+
+    if (filteredBooks.length === 0 && allBooks.length > 0){
+      emptyState.hidden = false;
+    } else {
+      emptyState.hidden = true;
+      renderNextPage();
+    }
+  }
+
+  function updateCount(){
+    if (allBooks.length === 0){ countEl.textContent = ""; return; }
+    if (searchTerm || activeCategory !== "all"){
+      countEl.textContent = `Найдено: ${filteredBooks.length} из ${allBooks.length}`;
+    } else {
+      countEl.textContent = `${allBooks.length} книг в библиотеке`;
+    }
+  }
+
+  function renderNextPage(){
+    const next = filteredBooks.slice(renderedCount, renderedCount + PAGE_SIZE);
+    const frag = document.createDocumentFragment();
+    next.forEach((book, i) => {
+      const card = createCard(book);
+      card.style.animationDelay = (i % PAGE_SIZE) * 12 + "ms";
+      frag.appendChild(card);
+    });
+    grid.appendChild(frag);
+    renderedCount += next.length;
+  }
+
+  // Бесконечная подгрузка карточек при прокрутке (важно для 1000+ книг)
+  const observer = new IntersectionObserver(entries => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting && renderedCount < filteredBooks.length){
+        renderNextPage();
+      }
+    });
+  }, { rootMargin: "500px" });
+  observer.observe(sentinel);
+
+  /* ============ КАРТОЧКА КНИГИ ============ */
+  function createCard(book){
+    const card = document.createElement("article");
+    card.className = "card";
+    card.tabIndex = 0;
+    card.setAttribute("role", "button");
+    card.setAttribute("aria-label", "Открыть книгу: " + book.title);
+
+    const cover = document.createElement("div");
+    cover.className = "card__cover";
+
+    const spine = document.createElement("span");
+    spine.className = "card__spine";
+    spine.style.background = spineColor(book.category);
+    cover.appendChild(spine);
+
+    if (book.image){
+      const img = document.createElement("img");
+      img.src = book.image;
+      img.alt = book.title;
+      img.loading = "lazy";
+      img.addEventListener("error", () => {
+        img.remove();
+        cover.appendChild(buildPlaceholder(book));
+      });
+      cover.appendChild(img);
+    } else {
+      cover.appendChild(buildPlaceholder(book));
+    }
+
+    // Затемнение + название книги — кладём прямо поверх фото, как у настоящей обложки.
+    // Так заголовок карточки ВСЕГДА совпадает с книгой, независимо от того, какое фото подгрузилось.
+    const scrim = document.createElement("div");
+    scrim.className = "card__scrim";
+    cover.appendChild(scrim);
+
+    const titleEl = document.createElement("h3");
+    titleEl.className = "card__cover-title";
+    titleEl.textContent = book.title;
+    cover.appendChild(titleEl);
+
+    const meta = document.createElement("p");
+    meta.className = "card__meta";
+    const dot = document.createElement("span");
+    dot.className = "dot";
+    dot.style.background = spineColor(book.category);
+    meta.appendChild(dot);
+    meta.appendChild(document.createTextNode(book.category));
+
+    card.appendChild(cover);
+    card.appendChild(meta);
+
+    const open = () => openReader(book);
+    card.addEventListener("click", open);
+    card.addEventListener("keydown", e => {
+      if (e.key === "Enter" || e.key === " "){ e.preventDefault(); open(); }
+    });
+
+    return card;
+  }
+
+  function buildPlaceholder(book){
+    const ph = document.createElement("div");
+    ph.className = "card__placeholder";
+    ph.style.background = `linear-gradient(155deg, ${spineColor(book.category)}33, var(--bg-card))`;
+    ph.textContent = (book.title || "?").trim().charAt(0).toUpperCase();
+    return ph;
+  }
+
+  /* ============ ЧИТАЛКА ============ */
+  function openReader(book){
+    readerCategory.textContent = book.category;
+    readerTitle.textContent = book.title;
+    readerBody.style.fontSize = fontSize + "px";
+
+    const text = book.text && book.text.trim() ? book.text : "Текст этой книги пока не добавлен.";
+    currentSentenceQueue = buildReaderContent(text);
+
+    readerOverlay.classList.add("open");
+    document.body.style.overflow = "hidden";
+    stopSpeaking();
+    readerBody.scrollTop = 0;
+  }
+
+  function closeReader(){
+    stopSpeaking();
+    readerOverlay.classList.remove("open");
+    document.body.style.overflow = "";
+  }
+
+  closeReaderBtn.addEventListener("click", closeReader);
+  readerOverlay.addEventListener("click", e => { if (e.target === readerOverlay) closeReader(); });
+  document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && readerOverlay.classList.contains("open")) closeReader();
+  });
+
+  fontInc.addEventListener("click", () => {
+    fontSize = Math.min(28, fontSize + 2);
+    readerBody.style.fontSize = fontSize + "px";
+  });
+  fontDec.addEventListener("click", () => {
+    fontSize = Math.max(15, fontSize - 2);
+    readerBody.style.fontSize = fontSize + "px";
+  });
+
+  // Разбивает текст книги на абзацы и предложения, оборачивая каждое предложение
+  // в <span>, чтобы во время озвучки можно было подсвечивать читаемый фрагмент.
+  function buildReaderContent(text){
+    readerBody.innerHTML = "";
+    const paragraphs = text.split(/\n+/).map(p => p.trim()).filter(Boolean);
+    const queue = [];
+
+    (paragraphs.length ? paragraphs : [text]).forEach(paragraph => {
+      const p = document.createElement("p");
+      const sentences = paragraph.match(/[^.!?…]+[.!?…]+(\s+|$)|[^.!?…]+$/g) || [paragraph];
+      sentences.forEach(raw => {
+        const span = document.createElement("span");
+        span.className = "sentence";
+        span.textContent = raw;
+        p.appendChild(span);
+        const trimmed = raw.trim();
+        if (trimmed) queue.push({ text: trimmed, el: span });
+      });
+      readerBody.appendChild(p);
+    });
+
+    return queue;
+  }
+
+  /* ============ ОЗВУЧКА (Web Speech API) ============ */
+  const synthSupported = "speechSynthesis" in window;
+  const synth = synthSupported ? window.speechSynthesis : null;
+  let isSpeaking = false;
+  let speakQueue = [];
+  let speakIndex = 0;
+  let ruVoice = null;
+
+  if (!synthSupported){
+    speakBtn.disabled = true;
+    speakBtn.title = "Озвучка не поддерживается в этом браузере";
+    speakLabel.textContent = "Недоступно";
+  } else {
+    const loadVoices = () => {
+      const voices = synth.getVoices();
+      ruVoice = voices.find(v => v.lang === "ru-RU") || voices.find(v => v.lang && v.lang.startsWith("ru")) || null;
+    };
+    loadVoices();
+    if ("onvoiceschanged" in synth){ synth.onvoiceschanged = loadVoices; }
+  }
+
+  function updateSpeakButton(active){
+    speakBtn.classList.toggle("active", active);
+    speakIcon.textContent = active ? "⏸" : "🔊";
+    speakLabel.textContent = active ? "Остановить" : "Слушать";
+  }
+
+  function speakChunk(){
+    if (!isSpeaking || speakIndex >= speakQueue.length){
+      stopSpeaking();
+      return;
+    }
+    document.querySelectorAll(".sentence.active").forEach(el => el.classList.remove("active"));
+    const item = speakQueue[speakIndex];
+    item.el.classList.add("active");
+    item.el.scrollIntoView({ block: "center", behavior: "smooth" });
+
+    const utter = new SpeechSynthesisUtterance(item.text);
+    utter.lang = "ru-RU";
+    utter.rate = 1;
+    if (ruVoice) utter.voice = ruVoice;
+    utter.onend = () => { speakIndex++; speakChunk(); };
+    utter.onerror = () => { speakIndex++; speakChunk(); };
+    synth.speak(utter);
+  }
+
+  function startSpeaking(queue){
+    if (!synthSupported || !queue.length) return;
+    synth.cancel();
+    speakQueue = queue;
+    speakIndex = 0;
+    isSpeaking = true;
+    updateSpeakButton(true);
+    speakChunk();
+  }
+
+  function stopSpeaking(){
+    isSpeaking = false;
+    if (synthSupported) synth.cancel();
+    document.querySelectorAll(".sentence.active").forEach(el => el.classList.remove("active"));
+    updateSpeakButton(false);
+  }
+
+  speakBtn.addEventListener("click", () => {
+    if (isSpeaking) stopSpeaking();
+    else startSpeaking(currentSentenceQueue);
+  });
+
+})();
+</script>
+</body>
+</html>
